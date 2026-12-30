@@ -1,0 +1,16 @@
+name: mailstar
+version: "0.1.0"
+slug: mailstar
+description: Star important new mail with Claude
+arch:
+  - amd64
+  - aarch64
+init: false
+startup: application
+boot: auto
+map:
+  - addon_config:rw
+options:
+  claude_oauth_token: ""
+schema:
+  claude_oauth_token: password?

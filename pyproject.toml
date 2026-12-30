@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mailstar"
+version = "0.1.0"
+description = "Star important new mail over IMAP, sorted by Claude"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+mailstar = "mailstar.cli:main"
+
+[tool.setuptools]
+packages = ["mailstar"]
+
+[tool.setuptools.package-data]
+mailstar = ["examples/*"]

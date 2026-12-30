@@ -1,0 +1,11 @@
+__pycache__/
+*.egg-info/
+build/
+dist/
+.venv/
+# personal files never belong in the repo
+config.toml
+rules.md
+*.pass
+state.json
+.env*

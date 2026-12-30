@@ -1,0 +1,9 @@
+services:
+  mailstar:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    volumes:
+      - ./config:/config
+      - ./claude-home:/root/.claude

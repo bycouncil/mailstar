@@ -1,0 +1,40 @@
+# mailstar config. Lives at ~/.config/mailstar/config.toml by default.
+# Passwords never go in this file: put each in its own file (chmod 600)
+# or an environment variable, and point to it below.
+
+[general]
+interval_minutes = 15          # how often `mailstar run` checks (timer installs use their own)
+rules_file = "rules.md"        # what counts as important; relative to this file
+batch_size = 25                # emails per Claude request
+max_per_cycle = 200            # per account per pass; the rest wait for the next pass
+body_chars = 1500              # how much of each body Claude sees
+first_run_backfill_days = 1    # on first run, also sort mail from the last N days (0 = only new mail)
+skip_seen = false              # true = don't sort mail you've already opened
+dry_run = false                # true = log what would be starred, change nothing
+# state_file = "~/.local/state/mailstar/state.json"
+
+[backend]
+kind = "claude-cli"            # "claude-cli" uses your Claude plan via Claude Code (`claude` signed in)
+                               # "anthropic-api" uses an API key from api_key_env
+# model = "haiku"              # default: "haiku" for claude-cli, "claude-haiku-5-5" for the API
+# claude_path = "claude"
+# restricted = true            # adds --restricted (skips settings files, hooks, plugins)
+# api_key_env = "ANTHROPIC_API_KEY"
+# timeout_seconds = 240
+
+[[accounts]]
+name = "gmail"
+host = "imap.gmail.com"
+port = 993
+username = "you@gmail.com"
+password_file = "~/.config/mailstar/gmail.pass"   # a Google app password
+mailbox = "INBOX"
+
+[[accounts]]
+name = "work"
+host = "imap.example.com"
+port = 993
+username = "you@example.com"
+password_file = "~/.config/mailstar/work.pass"
+# password_env = "MAILSTAR_WORK_PASSWORD"       # or read it from the environment
+mailbox = "INBOX"
