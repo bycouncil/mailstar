@@ -75,7 +75,7 @@ def _clean(text: str, limit: int) -> str:
     lines = []
     for line in text.splitlines():
         stripped = line.strip()
-        if stripped.startswith(">"):  # quoted reply text adds little
+        if stripped.startswith(">"):
             continue
         if re.match(r"^On .{5,200} wrote:$", stripped):
             break

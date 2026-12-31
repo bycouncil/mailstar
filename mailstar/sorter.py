@@ -79,7 +79,7 @@ def sort_account(cfg: Config, acct: Account, state: State, result: Result,
                 ref = f"m{n}"
                 try:
                     summary = summarize(msg.raw, cfg.body_chars)
-                except Exception as err:  # never let one odd message stop the rest
+                except Exception as err:
                     log.warning("%s: UID %d unreadable (%s), skipped", acct.name, msg.uid, err)
                     continue
                 items.append(summary.as_dict(ref))
@@ -100,7 +100,7 @@ def sort_account(cfg: Config, acct: Account, state: State, result: Result,
 def run_once(cfg: Config, ask=backends.ask, imap_factory=None, today=None) -> Result:
     state = State(cfg.state_file)
     if cfg.dry_run:
-        state.save = lambda: None  # dry runs leave no trace
+        state.save = lambda: None
     result = Result()
     for acct in cfg.accounts:
         try:
@@ -108,7 +108,7 @@ def run_once(cfg: Config, ask=backends.ask, imap_factory=None, today=None) -> Re
         except Pause as err:
             log.warning("pausing until next check: %s", err)
             break
-        except Exception as err:  # one broken account shouldn't block the others
+        except Exception as err:
             log.error("%s: %s", acct.name, err)
     log.info("checked %d new emails, %s %d", result.checked,
              "would star" if cfg.dry_run else "starred", len(result.starred))

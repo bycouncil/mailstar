@@ -65,7 +65,7 @@ def cmd_doctor(args) -> int:
             ok = False
             print(f"account: {acct.name}: FAILED: {err}")
     b = cfg.backend
-    print(f"claude:  {b.kind}, model {b.resolved_model()}")
+    print(f"model:   {b.kind}, {b.resolved_model()}")
     if b.kind == "claude-cli":
         shown = ["<system prompt>" if a == backends.SYSTEM_PROMPT else (a or '""')
                  for a in backends.cli_command(b)]

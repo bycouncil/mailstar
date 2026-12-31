@@ -15,11 +15,11 @@ dry_run = false                # true = log what would be starred, change nothin
 
 [backend]
 kind = "claude-cli"            # "claude-cli" uses your Claude plan via Claude Code (`claude` signed in)
-                               # "anthropic-api" uses an API key from api_key_env
-# model = "haiku"              # default: "haiku" for claude-cli, "claude-haiku-5-5" for the API
+                               # "anthropic-api" or "gemini-api" use an API key from api_key_env
+# model = "haiku"              # defaults: "haiku", "claude-haiku-5-5", "gemini-3.5-flash-lite"
 # claude_path = "claude"
 # restricted = true            # adds --restricted (skips settings files, hooks, plugins)
-# api_key_env = "ANTHROPIC_API_KEY"
+# api_key_env = "ANTHROPIC_API_KEY"   # or GEMINI_API_KEY for gemini-api
 # timeout_seconds = 240
 
 [[accounts]]
