@@ -25,11 +25,10 @@ schema:
   anthropic_api_key: password?
   gemini_api_key: password?
   accounts:
-    - name: str
+    - username: str
+      password: password
       host: str
       port: port?
-      username: str
-      password: password
       mailbox: str?
   interval_minutes: int(1,1440)
   dry_run: bool

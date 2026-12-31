@@ -121,6 +121,9 @@ def load_options(path: str | os.PathLike) -> Config:
     for entry in options.get("accounts") or []:
         entry = {key: value for key, value in entry.items() if value not in (None, "")}
         passwords.append(entry.pop("password", None))
+        folder = entry.get("mailbox", "INBOX")
+        email = entry.get("username", "")
+        entry["name"] = email if folder == "INBOX" else f"{email} {folder}"
         accounts.append(entry)
     if not accounts:
         raise ConfigError("no email accounts yet")

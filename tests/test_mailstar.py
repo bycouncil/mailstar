@@ -131,7 +131,7 @@ class ConfigTests(Base):
 
 
 class HomeAssistantTests(Base):
-    ACCOUNT = {"name": "a", "host": "imap.example.com", "username": "me@example.com", "password": "hunter2"}
+    ACCOUNT = {"host": "imap.example.com", "username": "me@example.com", "password": "hunter2"}
 
     def options(self, **values):
         path = self.dir / "options.json"
@@ -146,6 +146,11 @@ class HomeAssistantTests(Base):
         self.assertEqual((cfg.interval_minutes, cfg.dry_run), (5, True))
         self.assertEqual(cfg.rules_file, Path("/config/rules.md"))
         self.assertNotIn("hunter2", repr(cfg))
+
+    def test_email_is_the_name(self):
+        saved_by_older_version = {**self.ACCOUNT, "name": "Personal"}
+        cfg = load_options(self.options(accounts=[saved_by_older_version, {**self.ACCOUNT, "mailbox": "Work"}]))
+        self.assertEqual([a.name for a in cfg.accounts], ["me@example.com", "me@example.com Work"])
 
     def test_provider_picks_backend_and_needs_its_key(self):
         for provider, kind, key in (("claude-plan", "claude-cli", "claude_oauth_token"),

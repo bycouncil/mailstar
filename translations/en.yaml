@@ -15,21 +15,18 @@ configuration:
     name: Email accounts
     description: The IMAP inboxes to check.
     fields:
-      name:
-        name: Name
-        description: A short label used in the log. Changing it re-sorts the last day of mail.
-      host:
-        name: IMAP server
-        description: For example imap.gmail.com.
-      port:
-        name: Port
-        description: Leave empty for 993.
       username:
         name: Email
         description: The full email address. If your provider gave you a separate username, enter that instead.
       password:
         name: Password
         description: Use an app password if the account has two-factor sign-in. Gmail needs one.
+      host:
+        name: IMAP server
+        description: For example imap.gmail.com.
+      port:
+        name: Port
+        description: Leave empty for 993.
       mailbox:
         name: Mailbox
         description: Leave empty for INBOX.
