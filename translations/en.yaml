@@ -44,6 +44,9 @@ configuration:
       rule:
         name: Rule
         description: For example "Never star mail from linkedin.com."
+  use_history:
+    name: Learn from my mail
+    description: Also tell the AI whether you write to the sender, how much of their mail you read, and which stars you added or removed yourself.
   interval_minutes:
     name: Minutes between checks
   alert_action:

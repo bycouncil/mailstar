@@ -14,6 +14,7 @@ from pathlib import Path
 from . import __version__, alerts, backends
 from .classify import build_prompt, parse_answer
 from .config import DEFAULT_CONFIG, ConfigError, load
+from .history import History
 from .mailbox import Mailbox, MailboxError
 from .sorter import run_once
 from .state import AlreadyRunning, single_instance
@@ -61,6 +62,9 @@ def cmd_doctor(args) -> int:
             with Mailbox(acct) as mb:
                 newest = mb.newest_uid()
             print(f"account: {acct.name}: signed in to {mb.host}, {acct.mailbox} newest UID {newest}")
+            if cfg.use_history:
+                with History(acct) as past:
+                    print(f"         learning from {past.describe()}")
         except (MailboxError, ConfigError) as err:
             ok = False
             print(f"account: {acct.name}: FAILED: {err}")

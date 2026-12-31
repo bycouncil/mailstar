@@ -89,6 +89,7 @@ class Config:
     first_run_backfill_days: int = 1
     skip_seen: bool = False
     dry_run: bool = False
+    use_history: bool = True
     rules_text: str | None = None
     alert_action: str | None = None
 
@@ -147,7 +148,7 @@ def load_options(path: str | os.PathLike) -> Config:
     if not accounts:
         raise ConfigError("no email accounts yet")
 
-    general = {key: options[key] for key in ("interval_minutes", "dry_run") if key in options}
+    general = {key: options[key] for key in ("interval_minutes", "dry_run", "use_history") if key in options}
     cfg = _build({"general": general, "backend": {"kind": kind}, "accounts": accounts}, options_path)
     for acct, password in zip(cfg.accounts, passwords):
         if not password:

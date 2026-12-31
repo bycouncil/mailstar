@@ -1,4 +1,4 @@
-"""Remember, per account, the last message UID that was sorted."""
+"""Remember, per account, the last message UID that was sorted and the stars added."""
 
 from __future__ import annotations
 
@@ -7,6 +7,9 @@ import fcntl
 import json
 import os
 from pathlib import Path
+
+
+MAX_STARS = 60
 
 
 class State:
@@ -21,7 +24,18 @@ class State:
         return self.data["accounts"].get(account)
 
     def set(self, account: str, uidvalidity: int, last_uid: int) -> None:
-        self.data["accounts"][account] = {"uidvalidity": uidvalidity, "last_uid": last_uid}
+        entry = self.data["accounts"].setdefault(account, {"starred": []})
+        entry.update(uidvalidity=uidvalidity, last_uid=last_uid)
+        self.save()
+
+    def add_stars(self, account: str, stars: list[dict]) -> None:
+        entry = self.data["accounts"][account]
+        entry["starred"] = (entry.get("starred", []) + stars)[-MAX_STARS:]
+        self.save()
+
+    def ignore_stars(self, account: str, ids: list[str]) -> None:
+        """Older versions didn't note which stars they added, so don't learn from the ones already there."""
+        self.data["accounts"][account].update(starred=[], ignored_stars=ids)
         self.save()
 
     def save(self) -> None:

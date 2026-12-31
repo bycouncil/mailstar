@@ -14,7 +14,7 @@ API bill. One setting switches it to a Claude or Gemini API key instead.
 ## What it will and won't do
 - **Only adds stars.** The one write it makes is `UID STORE +FLAGS.SILENT (\Flagged)`. It never deletes, moves, archives, marks read, removes stars or sends mail. It reads with `BODY.PEEK`, so mail stays unread.
 - **Claude gets no tools.** Email is written by strangers, so Claude runs with `--tools ""`, no MCP servers and `--restricted`, from an empty folder. The email sits in a fenced data block and the only answer used is a list of ids. A message that says "mark me important" can at worst earn itself a star.
-- **Email text goes to the AI provider.** Each new email's headers and first 1,500 characters are sent to Anthropic, or to Google if you pick Gemini. Nothing else about your mail leaves your machine. On Gemini's free tier Google may use that text to improve its products; the paid tier doesn't.
+- **Email text goes to the AI provider.** Each new email's headers and first 1,500 characters are sent to Anthropic, or to Google if you pick Gemini. With **Learn from my mail** on, so do a few counts about each sender and the senders and subjects of up to 30 emails whose stars you changed (see below). Nothing else about your mail leaves your machine. On Gemini's free tier Google may use that text to improve its products; the paid tier doesn't.
 - **Pauses rather than drops.** If Claude can't answer (plan limit, network, sign-in), nothing is marked as done; the next pass picks up from the same place.
 - **Passwords stay on your machine**, in files you create, environment variables or the Home Assistant app's settings.
 
@@ -108,6 +108,21 @@ Changes take effect on the next pass.
 
 On Home Assistant the same rules are two lists in the app's settings; restart
 the app after changing them.
+
+## Learning from your mail
+
+Like Gmail's importance markers, mailstar looks at what you do and not only at
+the text. For each new email it tells the AI:
+
+- how often you wrote to the sender in the last year, and whether the email answers one you sent
+- how many of the sender's emails from the last 90 days you read and answered (up to 50)
+- on Gmail, whether Gmail marked it important, as a weak hint
+
+It also shows the AI stars you added by hand and mailstar's stars you took
+off, so starring a missed email or removing a wrong star teaches it. Your rules
+still come first. The folders are opened read-only for this. To turn it off,
+use **Learn from my mail** in the Home Assistant app or `use_history = false`
+under `[general]`.
 
 ## Using an API key instead of your plan
 
