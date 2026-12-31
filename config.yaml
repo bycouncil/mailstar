@@ -1,5 +1,5 @@
 name: mailstar
-version: "0.2.0"
+version: "0.2.1"
 slug: mailstar
 description: Star important new mail with Claude or Gemini
 url: https://github.com/bycouncil/mailstar
@@ -12,7 +12,7 @@ boot: auto
 map:
   - addon_config:rw
 options:
-  provider: claude-plan
+  ai_provider: Claude subscription
   claude_oauth_token: ""
   anthropic_api_key: ""
   gemini_api_key: ""
@@ -20,16 +20,15 @@ options:
   interval_minutes: 15
   dry_run: false
 schema:
-  provider: list(claude-plan|claude-api|gemini-api)
+  ai_provider: list(Claude subscription|Claude API|Gemini API)
   claude_oauth_token: password?
   anthropic_api_key: password?
   gemini_api_key: password?
   accounts:
-    - name: str
-      host: str
-      port: port?
-      username: str
+    - username: str
       password: password
+      host: str?
+      port: port?
       mailbox: str?
   interval_minutes: int(1,1440)
   dry_run: bool

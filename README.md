@@ -14,7 +14,7 @@ API bill. One setting switches it to a Claude or Gemini API key instead.
 ## What it will and won't do
 - **Only adds stars.** The one write it makes is `UID STORE +FLAGS.SILENT (\Flagged)`. It never deletes, moves, archives, marks read, removes stars or sends mail. It reads with `BODY.PEEK`, so mail stays unread.
 - **Claude gets no tools.** Email is written by strangers, so Claude runs with `--tools ""`, no MCP servers and `--restricted`, from an empty folder. The email sits in a fenced data block and the only answer used is a list of ids. A message that says "mark me important" can at worst earn itself a star.
-- **Email text goes to the AI provider.** Each new email's headers and first 1,500 characters are sent to Anthropic, or to Google if you pick Gemini. Nothing else leaves your machine. On Gemini's free tier Google may use that text to improve its products; the paid tier doesn't.
+- **Email text goes to the AI provider.** Each new email's headers and first 1,500 characters are sent to Anthropic, or to Google if you pick Gemini. Nothing else about your mail leaves your machine. On Gemini's free tier Google may use that text to improve its products; the paid tier doesn't.
 - **Pauses rather than drops.** If Claude can't answer (plan limit, network, sign-in), nothing is marked as done; the next pass picks up from the same place.
 - **Passwords stay on your machine**, in files you create, environment variables or the Home Assistant app's settings.
 
@@ -65,10 +65,10 @@ Needs Home Assistant OS or Supervised.
 1. Go to **Settings > Apps > Install app**. In the app store open the menu, choose **Repositories** and add `https://github.com/bycouncil/mailstar`.
 2. Install **mailstar** from the store. Home Assistant builds it on your machine, which takes a few minutes.
 3. In the app's **Configuration** tab, pick what sorts your mail and fill in the matching field:
-   - **claude-plan** (no API bill): on any computer with Claude Code, run `claude setup-token`, sign in, and paste the token it prints into **Claude plan token**.
-   - **claude-api**: an Anthropic API key.
-   - **gemini-api**: a Gemini API key from Google AI Studio.
-4. Add each inbox under **Email accounts**. Gmail needs an app password (see step 3 of the Linux setup).
+   - **Claude subscription** (no API bill): on any computer with Claude Code, run `claude setup-token`, sign in, and paste the token it prints into **Claude subscription token**.
+   - **Claude API**: an Anthropic API key.
+   - **Gemini API**: a Gemini API key from Google AI Studio.
+4. Add each inbox under **Email accounts**: the email address and password are enough for most providers. Gmail needs an app password (see step 3 of the Linux setup).
 5. To try it first, turn on **Dry run**: it logs what it would star and changes nothing.
 6. Start the app and read its **Log** tab. It runs `mailstar doctor` first, then checks mail every 15 minutes.
 
@@ -76,6 +76,14 @@ Your rules are in `rules.md` in the app's folder under `addon_configs`
 (shown as `app_configs` in some apps), written on the first start.
 Home Assistant keeps the app's settings, passwords included, and puts them in
 its backups, so encrypt those.
+
+## Finding the IMAP server
+
+If you leave the server empty, mailstar looks up the domain of the address
+(never the full address) in Thunderbird's public provider list, then checks
+which provider receives the domain's mail using Google's public DNS. If it
+can't find one, the log says so and you can fill it in. Outlook and Microsoft
+365 don't work, because they no longer allow password sign-in.
 
 ## Docker
 

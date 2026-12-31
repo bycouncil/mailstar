@@ -8,7 +8,7 @@ from email.message import EmailMessage
 from pathlib import Path
 from unittest import mock
 
-from mailstar import __version__, backends
+from mailstar import __version__, backends, detect
 from mailstar.classify import AnswerError, build_prompt, parse_answer
 from mailstar.config import Backend, ConfigError, load, load_options
 from mailstar.extract import summarize
@@ -131,7 +131,7 @@ class ConfigTests(Base):
 
 
 class HomeAssistantTests(Base):
-    ACCOUNT = {"name": "a", "host": "imap.example.com", "username": "me@example.com", "password": "hunter2"}
+    ACCOUNT = {"host": "imap.example.com", "username": "me@example.com", "password": "hunter2"}
 
     def options(self, **values):
         path = self.dir / "options.json"
@@ -147,14 +147,19 @@ class HomeAssistantTests(Base):
         self.assertEqual(cfg.rules_file, Path("/config/rules.md"))
         self.assertNotIn("hunter2", repr(cfg))
 
+    def test_email_is_the_name(self):
+        saved_by_older_version = {**self.ACCOUNT, "name": "Personal"}
+        cfg = load_options(self.options(accounts=[saved_by_older_version, {**self.ACCOUNT, "mailbox": "Work"}]))
+        self.assertEqual([a.name for a in cfg.accounts], ["me@example.com", "me@example.com Work"])
+
     def test_provider_picks_backend_and_needs_its_key(self):
-        for provider, kind, key in (("claude-plan", "claude-cli", "claude_oauth_token"),
-                                    ("claude-api", "anthropic-api", "anthropic_api_key"),
-                                    ("gemini-api", "gemini-api", "gemini_api_key")):
-            cfg = load_options(self.options(accounts=[self.ACCOUNT], provider=provider, **{key: "k"}))
+        for provider, kind, key in (("Claude subscription", "claude-cli", "claude_oauth_token"),
+                                    ("Claude API", "anthropic-api", "anthropic_api_key"),
+                                    ("Gemini API", "gemini-api", "gemini_api_key")):
+            cfg = load_options(self.options(accounts=[self.ACCOUNT], ai_provider=provider, **{key: "k"}))
             self.assertEqual(cfg.backend.kind, kind)
             with self.assertRaises(ConfigError):
-                load_options(self.options(accounts=[self.ACCOUNT], provider=provider, **{key: ""}))
+                load_options(self.options(accounts=[self.ACCOUNT], ai_provider=provider, **{key: ""}))
 
     def test_needs_an_account_with_a_password(self):
         for accounts in ([], [{**self.ACCOUNT, "password": ""}]):
@@ -165,6 +170,34 @@ class HomeAssistantTests(Base):
         root = Path(__file__).parent.parent
         self.assertIn(f'version: "{__version__}"', (root / "config.yaml").read_text())
         self.assertIn(f'version = "{__version__}"', (root / "pyproject.toml").read_text())
+
+
+class DetectTests(unittest.TestCase):
+    @staticmethod
+    def server(host, auth="password-cleartext"):
+        return (f'<c><incomingServer type="imap"><hostname>{host}</hostname><port>993</port><socketType>SSL</socketType>'
+                f"<authentication>{auth}</authentication></incomingServer></c>").encode()
+
+    def find(self, email, pages):
+        detect.imap_host.cache_clear()
+        self.addCleanup(detect.imap_host.cache_clear)
+        with mock.patch.object(detect, "_get", side_effect=lambda url: pages.get(url.split("/")[-1].split("name=")[-1])):
+            return detect.imap_host(email)
+
+    def test_known_domain(self):
+        self.assertEqual(self.find("Me@Example.com", {"example.com": self.server("imap.example.com")}), "imap.example.com")
+
+    def test_custom_domain_uses_the_provider_that_gets_its_mail(self):
+        mx = json.dumps({"Answer": [{"type": 15, "data": "20 mx.other.example."},
+                                    {"type": 15, "data": "10 mailserver.purelymail.com."}]}).encode()
+        with mock.patch.object(detect, "_provider_host", side_effect=detect.BUILT_IN.get):
+            self.assertEqual(self.find("me@custom.example", {"custom.example": mx}), "imap.purelymail.com")
+
+    def test_clear_errors(self):
+        for email, pages, message in (("me", {}, "fill it in"), ("me@nowhere.example", {}, "fill it in"),
+                                      ("me@oauth.example", {"oauth.example": self.server("o.example", "OAuth2")}, "password sign-in")):
+            with self.assertRaisesRegex(detect.DetectError, message):
+                self.find(email, pages)
 
 
 class ExtractTests(unittest.TestCase):

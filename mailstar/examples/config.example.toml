@@ -24,7 +24,7 @@ kind = "claude-cli"            # "claude-cli" uses your Claude plan via Claude C
 
 [[accounts]]
 name = "gmail"
-host = "imap.gmail.com"
+# host = "imap.gmail.com"      # found from the address if left out
 port = 993
 username = "you@gmail.com"
 password_file = "~/.config/mailstar/gmail.pass"   # a Google app password
