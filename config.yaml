@@ -1,5 +1,5 @@
 name: mailstar
-version: "0.2.0"
+version: "0.2.1"
 slug: mailstar
 description: Star important new mail with Claude or Gemini
 url: https://github.com/bycouncil/mailstar

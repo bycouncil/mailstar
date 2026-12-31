@@ -25,8 +25,8 @@ configuration:
         name: Port
         description: Leave empty for 993.
       username:
-        name: Username
-        description: Usually the full email address.
+        name: Email
+        description: The full email address. If your provider gave you a separate username, enter that instead.
       password:
         name: Password
         description: Use an app password if the account has two-factor sign-in. Gmail needs one.
