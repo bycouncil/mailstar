@@ -54,7 +54,7 @@ def cmd_doctor(args) -> int:
     ok = True
     cfg = load(args.config)
     print(f"config:  {cfg.path}")
-    print(f"rules:   {cfg.rules_file} ({len(cfg.rules())} characters)")
+    print(f"rules:   {cfg.rules_file or 'from the settings'} ({len(cfg.rules())} characters)")
     print(f"state:   {cfg.state_file}")
     for acct in cfg.accounts:
         try:

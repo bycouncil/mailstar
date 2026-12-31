@@ -78,7 +78,7 @@ class Config:
     path: Path
     accounts: list[Account]
     backend: Backend
-    rules_file: Path
+    rules_file: Path | None
     state_file: Path
     lock_file: Path
     interval_minutes: float = 15
@@ -89,8 +89,11 @@ class Config:
     first_run_backfill_days: int = 1
     skip_seen: bool = False
     dry_run: bool = False
+    rules_text: str | None = None
 
     def rules(self) -> str:
+        if self.rules_text is not None:
+            return self.rules_text
         try:
             return self.rules_file.read_text(encoding="utf-8").strip()
         except OSError as err:
@@ -100,6 +103,21 @@ class Config:
 def _resolve(base: Path, value: str) -> Path:
     path = Path(value).expanduser()
     return path if path.is_absolute() else (base / path)
+
+
+RULES_INTRO = """# What to star
+
+Star an email only if I'd be sorry to miss it today. Aim to star about 1 in 10
+emails or fewer. When unsure, don't star."""
+
+
+def _rules_from_options(options: dict) -> str:
+    parts = [RULES_INTRO]
+    for key, heading in (("star", "Star"), ("dont_star", "Don't star")):
+        rules = [entry["rule"].strip() for entry in options.get(key) or [] if entry.get("rule", "").strip()]
+        if rules:
+            parts.append("\n".join([f"## {heading}", *(f"- {rule}" for rule in rules)]))
+    return "\n\n".join(parts)
 
 
 def load_options(path: str | os.PathLike) -> Config:
@@ -129,12 +147,13 @@ def load_options(path: str | os.PathLike) -> Config:
         raise ConfigError("no email accounts yet")
 
     general = {key: options[key] for key in ("interval_minutes", "dry_run") if key in options}
-    general["rules_file"] = "/config/rules.md"
     cfg = _build({"general": general, "backend": {"kind": kind}, "accounts": accounts}, options_path)
     for acct, password in zip(cfg.accounts, passwords):
         if not password:
             raise ConfigError(f"{acct.name}: password is empty")
         acct.secret = password
+    cfg.rules_file = None
+    cfg.rules_text = _rules_from_options(options)
     return cfg
 
 

@@ -13,8 +13,6 @@ ANTHROPIC_API_KEY=$(option anthropic_api_key)
 GEMINI_API_KEY=$(option gemini_api_key)
 export CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY GEMINI_API_KEY
 
-[ -f /config/rules.md ] || cp /app/mailstar/examples/rules.example.md /config/rules.md
-
 status=0
 mailstar doctor || status=$?
 if [ "$status" -eq 2 ]; then

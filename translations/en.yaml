@@ -30,6 +30,20 @@ configuration:
       mailbox:
         name: Mailbox
         description: Leave empty for INBOX.
+  star:
+    name: Star
+    description: What to star, one rule per row, in plain English. Name people or domains to always star them.
+    fields:
+      rule:
+        name: Rule
+        description: For example "Always star mail from my accountant (accountant@example.com)."
+  dont_star:
+    name: Don't star
+    description: What to leave alone, one rule per row.
+    fields:
+      rule:
+        name: Rule
+        description: For example "Never star mail from linkedin.com."
   interval_minutes:
     name: Minutes between checks
   dry_run:

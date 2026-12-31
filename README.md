@@ -72,8 +72,8 @@ Needs Home Assistant OS or Supervised.
 5. To try it first, turn on **Dry run**: it logs what it would star and changes nothing.
 6. Start the app and read its **Log** tab. It runs `mailstar doctor` first, then checks mail every 15 minutes.
 
-Your rules are in `rules.md` in the app's folder under `addon_configs`
-(shown as `app_configs` in some apps), written on the first start.
+Your rules are the **Star** and **Don't star** lists in the same tab. Versions
+before 0.3.0 kept them in a `rules.md` file, which is no longer read.
 Home Assistant keeps the app's settings, passwords included, and puts them in
 its backups, so encrypt those.
 
@@ -101,6 +101,9 @@ promotions, social notifications and routine receipts. Add your own lines
 under "Notes about me", such as people or domains to always or never star.
 Changes take effect on the next pass.
 
+On Home Assistant the same rules are two lists in the app's settings; restart
+the app after changing them.
+
 ## Using an API key instead of your plan
 
 On Home Assistant, change **Sort mail with** in the app's Configuration tab.
@@ -127,7 +130,7 @@ plan's usage limits, shared with your other Claude use.
 - **`test sort FAILED: ... not signed in`**: run `claude` as the same user the service runs as and `/login`, or set `CLAUDE_CODE_OAUTH_TOKEN`.
 - **Errors mentioning `--restricted`**: set `restricted = false` under `[backend]` (older Claude Code versions don't have it).
 - **Gmail sign-in fails**: use an app password, not your normal password.
-- **Too many or too few stars**: edit `rules.md`. Run `mailstar run --once --dry-run -v` to try changes; delete the account's entry in the state file to re-sort the last day.
+- **Too many or too few stars**: edit `rules.md`, or the lists in the Home Assistant app. On Linux, run `mailstar run --once --dry-run -v` to try changes; delete the account's entry in the state file to re-sort the last day.
 
 ## Development
 ```sh

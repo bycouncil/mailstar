@@ -10,7 +10,7 @@ from unittest import mock
 
 from mailstar import __version__, backends, detect
 from mailstar.classify import AnswerError, build_prompt, parse_answer
-from mailstar.config import Backend, ConfigError, load, load_options
+from mailstar.config import RULES_INTRO, Backend, ConfigError, load, load_options
 from mailstar.extract import summarize
 from mailstar.mailbox import parse_fetch
 from mailstar.sorter import run_once
@@ -144,8 +144,23 @@ class HomeAssistantTests(Base):
         acct = cfg.accounts[0]
         self.assertEqual((acct.port, acct.mailbox, acct.password()), (993, "INBOX", "hunter2"))
         self.assertEqual((cfg.interval_minutes, cfg.dry_run), (5, True))
-        self.assertEqual(cfg.rules_file, Path("/config/rules.md"))
         self.assertNotIn("hunter2", repr(cfg))
+
+    def test_rules_come_from_the_settings(self):
+        rules = load_options(self.options(accounts=[self.ACCOUNT], star=[{"rule": "Mail from Ann"}, {"rule": " "}],
+                                          dont_star=[{"rule": "Ads"}])).rules()
+        self.assertTrue(rules.endswith("## Star\n- Mail from Ann\n\n## Don't star\n- Ads"))
+        self.assertNotIn("##", load_options(self.options(accounts=[self.ACCOUNT])).rules())
+
+    def test_default_settings_match_the_example_rules(self):
+        root = Path(__file__).parent.parent
+        example = (root / "mailstar/examples/rules.example.md").read_text().split("## Notes about me")[0]
+        settings = (root / "config.yaml").read_text()
+        self.assertTrue(example.startswith(RULES_INTRO))
+        rules = [line[2:] for line in example.splitlines() if line.startswith("- ")]
+        self.assertEqual(settings.count("    - rule: \""), len(rules))
+        for rule in rules:
+            self.assertIn(f"- rule: {json.dumps(rule)}\n", settings)
 
     def test_email_is_the_name(self):
         saved_by_older_version = {**self.ACCOUNT, "name": "Personal"}
