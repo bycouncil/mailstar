@@ -1,21 +1,26 @@
 #!/bin/sh
 set -e
-# /config is this add-on's folder (addon_configs/local_mailstar on the host).
-# /data persists between restarts and holds Claude Code's own files.
 export HOME=/data
-export MAILSTAR_CONFIG=/config/config.toml
 export XDG_STATE_HOME=/data/state
+export MAILSTAR_OPTIONS=/data/options.json
 
-TOKEN=$(python3 -c 'import json; print(json.load(open("/data/options.json")).get("claude_oauth_token") or "")')
-if [ -n "$TOKEN" ]; then
-  export CLAUDE_CODE_OAUTH_TOKEN="$TOKEN"
+option() {
+  python3 -c 'import json, os, sys; print(json.load(open(os.environ["MAILSTAR_OPTIONS"])).get(sys.argv[1]) or "")' "$1"
+}
+
+CLAUDE_CODE_OAUTH_TOKEN=$(option claude_oauth_token)
+ANTHROPIC_API_KEY=$(option anthropic_api_key)
+GEMINI_API_KEY=$(option gemini_api_key)
+export CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY GEMINI_API_KEY
+
+[ -f /config/rules.md ] || cp /app/mailstar/examples/rules.example.md /config/rules.md
+
+status=0
+mailstar doctor || status=$?
+if [ "$status" -eq 2 ]; then
+  echo "Fix this in the app's Configuration tab, then start it again."
+  exit 1
+elif [ "$status" -ne 0 ]; then
+  echo "doctor found problems; mailstar will keep retrying"
 fi
-
-if [ ! -f "$MAILSTAR_CONFIG" ]; then
-  mailstar init
-  echo "Edit config.toml, rules.md and the password files in addon_configs/local_mailstar, then restart the add-on."
-  exec sleep infinity
-fi
-
-mailstar doctor || echo "doctor found problems; mailstar will keep retrying"
 exec mailstar run

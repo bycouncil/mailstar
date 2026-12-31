@@ -1,14 +1,16 @@
 import datetime as dt
+import io
 import json
 import re
 import tempfile
 import unittest
 from email.message import EmailMessage
 from pathlib import Path
+from unittest import mock
 
-from mailstar import backends
+from mailstar import __version__, backends
 from mailstar.classify import AnswerError, build_prompt, parse_answer
-from mailstar.config import ConfigError, load
+from mailstar.config import Backend, ConfigError, load, load_options
 from mailstar.extract import summarize
 from mailstar.mailbox import parse_fetch
 from mailstar.sorter import run_once
@@ -32,11 +34,11 @@ class FakeIMAP:
     """Just enough of imaplib.IMAP4 for the sorter."""
 
     def __init__(self, messages, uidvalidity=7):
-        self.messages = dict(messages)  # uid -> (flags set, raw bytes)
+        self.messages = dict(messages)
         self.uidvalidity = uidvalidity
         self.commands = []
 
-    def __call__(self, account):  # acts as the imap_factory
+    def __call__(self, account):
         return self
 
     def login(self, user, password):
@@ -117,9 +119,52 @@ class ConfigTests(Base):
         self.assertEqual(cfg.state_file, self.dir / "state.json")
 
     def test_rejects_unknown_key(self):
-        self.write_config("colour = 'red'")  # noqa
+        self.write_config("colour = 'red'")
         with self.assertRaises(ConfigError):
             self.cfg()
+
+    def test_password_not_accepted_in_config_file(self):
+        with (self.dir / "config.toml").open("a") as handle:
+            handle.write('secret = "x"\n')
+        with self.assertRaises(ConfigError):
+            self.cfg()
+
+
+class HomeAssistantTests(Base):
+    ACCOUNT = {"name": "a", "host": "imap.example.com", "username": "me@example.com", "password": "hunter2"}
+
+    def options(self, **values):
+        path = self.dir / "options.json"
+        path.write_text(json.dumps({"interval_minutes": 5, "dry_run": True,
+                                    "claude_oauth_token": "t", **values}))
+        return path
+
+    def test_loads_options(self):
+        cfg = load_options(self.options(accounts=[{**self.ACCOUNT, "mailbox": ""}]))
+        acct = cfg.accounts[0]
+        self.assertEqual((acct.port, acct.mailbox, acct.password()), (993, "INBOX", "hunter2"))
+        self.assertEqual((cfg.interval_minutes, cfg.dry_run), (5, True))
+        self.assertEqual(cfg.rules_file, Path("/config/rules.md"))
+        self.assertNotIn("hunter2", repr(cfg))
+
+    def test_provider_picks_backend_and_needs_its_key(self):
+        for provider, kind, key in (("claude-plan", "claude-cli", "claude_oauth_token"),
+                                    ("claude-api", "anthropic-api", "anthropic_api_key"),
+                                    ("gemini-api", "gemini-api", "gemini_api_key")):
+            cfg = load_options(self.options(accounts=[self.ACCOUNT], provider=provider, **{key: "k"}))
+            self.assertEqual(cfg.backend.kind, kind)
+            with self.assertRaises(ConfigError):
+                load_options(self.options(accounts=[self.ACCOUNT], provider=provider, **{key: ""}))
+
+    def test_needs_an_account_with_a_password(self):
+        for accounts in ([], [{**self.ACCOUNT, "password": ""}]):
+            with self.assertRaises(ConfigError):
+                load_options(self.options(accounts=accounts))
+
+    def test_versions_match(self):
+        root = Path(__file__).parent.parent
+        self.assertIn(f'version: "{__version__}"', (root / "config.yaml").read_text())
+        self.assertIn(f'version = "{__version__}"', (root / "pyproject.toml").read_text())
 
 
 class ExtractTests(unittest.TestCase):
@@ -182,6 +227,24 @@ class CliBackendTests(unittest.TestCase):
             backends.parse_cli_output(1, "", "not logged in")
 
 
+class GeminiBackendTests(unittest.TestCase):
+    def test_request_is_not_stored_and_has_no_tools(self):
+        reply = io.BytesIO(json.dumps({"status": "completed", "steps": [
+            {"type": "thought"},
+            {"type": "model_output", "content": [{"type": "text", "text": "hi"}]},
+        ]}).encode())
+        with mock.patch.dict("os.environ", {"GEMINI_API_KEY": "k"}), \
+                mock.patch("urllib.request.urlopen", return_value=reply) as urlopen:
+            self.assertEqual(backends.ask(Backend(kind="gemini-api"), "p"), "hi")
+        body = json.loads(urlopen.call_args.args[0].data)
+        self.assertIs(body["store"], False)
+        self.assertNotIn("tools", body)
+
+    def test_unfinished_answer_pauses(self):
+        with self.assertRaises(backends.BackendError):
+            backends.parse_gemini({"status": "failed"})
+
+
 class SorterTests(Base):
     def imap(self):
         return FakeIMAP({
@@ -207,7 +270,7 @@ class SorterTests(Base):
         imap = self.imap()
         ask, seen = self.pick({"A real question", "Invoice overdue"})
         run_once(self.cfg(), ask=ask, imap_factory=imap)
-        self.assertEqual(seen, [])  # nothing old is sorted without backfill
+        self.assertEqual(seen, [])
         self.assertFalse(any(c[0] == "STORE" for c in imap.commands))
 
         imap.messages[6] = (set(), make_raw(subject="Invoice overdue"))
@@ -218,7 +281,6 @@ class SorterTests(Base):
         self.assertIn(r"\Flagged", imap.messages[6][0])
         self.assertNotIn(r"\Flagged", imap.messages[7][0])
 
-        # Nothing new: no Claude call at all.
         seen.clear()
         run_once(self.cfg(), ask=ask, imap_factory=imap)
         self.assertEqual(seen, [])
@@ -243,7 +305,7 @@ class SorterTests(Base):
 
         run_once(self.cfg(), ask=limited, imap_factory=imap, today=dt.date(2026, 12, 30))
         state = json.loads((self.dir / "state.json").read_text())
-        self.assertEqual(state["accounts"]["a"]["last_uid"], 0)  # will retry from the start
+        self.assertEqual(state["accounts"]["a"]["last_uid"], 0)
 
         ask, seen = self.pick({"Invoice overdue"})
         run_once(self.cfg(), ask=ask, imap_factory=imap, today=dt.date(2026, 12, 30))

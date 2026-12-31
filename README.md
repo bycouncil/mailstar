@@ -1,6 +1,6 @@
 # mailstar
 
-Stars your important new email, on the mail server itself, using Claude.
+Stars your important new email, on the mail server itself, using Claude (or Gemini).
 
 Every 15 minutes it checks each IMAP inbox for new mail, sends a short
 summary of each new email (sender, subject, first part of the body) to Claude
@@ -9,14 +9,14 @@ with your rules, and stars the ones Claude picks. Stars are the standard IMAP
 flag, Thunderbird and Betterbird's star.
 
 It runs through Claude Code signed in with your Claude plan, so there's no
-API bill. One setting switches it to an API key instead.
+API bill. One setting switches it to a Claude or Gemini API key instead.
 
 ## What it will and won't do
 - **Only adds stars.** The one write it makes is `UID STORE +FLAGS.SILENT (\Flagged)`. It never deletes, moves, archives, marks read, removes stars or sends mail. It reads with `BODY.PEEK`, so mail stays unread.
 - **Claude gets no tools.** Email is written by strangers, so Claude runs with `--tools ""`, no MCP servers and `--restricted`, from an empty folder. The email sits in a fenced data block and the only answer used is a list of ids. A message that says "mark me important" can at worst earn itself a star.
-- **Email text goes to Anthropic.** Each new email's headers and first 1,500 characters are sent to Claude. Nothing else leaves your machine.
+- **Email text goes to the AI provider.** Each new email's headers and first 1,500 characters are sent to Anthropic, or to Google if you pick Gemini. Nothing else leaves your machine. On Gemini's free tier Google may use that text to improve its products; the paid tier doesn't.
 - **Pauses rather than drops.** If Claude can't answer (plan limit, network, sign-in), nothing is marked as done; the next pass picks up from the same place.
-- **Passwords stay in files you create** (or environment variables), never in the config or in git.
+- **Passwords stay on your machine**, in files you create, environment variables or the Home Assistant app's settings.
 
 ## Setup on Linux (systemd)
 
@@ -27,7 +27,7 @@ API bill. One setting switches it to an API key instead.
    ```
 2. Install mailstar (Arch/CachyOS: `sudo pacman -S python-pipx` first):
    ```sh
-   git clone <this repo> && pipx install ./mailstar
+   git clone https://github.com/bycouncil/mailstar && pipx install ./mailstar
    mailstar init
    ```
    This writes `~/.config/mailstar/config.toml` and `rules.md`.
@@ -58,13 +58,24 @@ On its first run for an account it also sorts the last day of mail
 (`first_run_backfill_days`), so you see results right away. After that it
 only looks at mail that arrives later.
 
-## Setup on Home Assistant OS (local add-on)
+## Setup on Home Assistant
 
-1. On any computer with Claude Code, run `claude setup-token` and sign in with your Claude plan. It prints a long-lived token. Keep it for step 4; don't paste it anywhere else.
-2. In this repo run `sh deploy/homeassistant/make-addon.sh`. Copy the folder it makes (`build/mailstar`) to `/addons/mailstar` on Home Assistant, using the Samba share or the SSH add-on.
-3. In Home Assistant go to **Settings > Add-ons > Add-on store**, open the menu, choose **Check for updates**, then install **mailstar** from **Local add-ons**.
-4. In the add-on's **Configuration** tab paste the token into `claude_oauth_token`. Start it once: it writes `config.toml` and `rules.md` into `addon_configs/local_mailstar`.
-5. Edit those two files and add the password files there (with the File editor or Samba), using paths like `/config/gmail.pass`. Restart the add-on and read its **Log** tab: it runs `mailstar doctor` first.
+Needs Home Assistant OS or Supervised.
+
+1. Go to **Settings > Apps > Install app**. In the app store open the menu, choose **Repositories** and add `https://github.com/bycouncil/mailstar`.
+2. Install **mailstar** from the store. Home Assistant builds it on your machine, which takes a few minutes.
+3. In the app's **Configuration** tab, pick what sorts your mail and fill in the matching field:
+   - **claude-plan** (no API bill): on any computer with Claude Code, run `claude setup-token`, sign in, and paste the token it prints into **Claude plan token**.
+   - **claude-api**: an Anthropic API key.
+   - **gemini-api**: a Gemini API key from Google AI Studio.
+4. Add each inbox under **Email accounts**. Gmail needs an app password (see step 3 of the Linux setup).
+5. To try it first, turn on **Dry run**: it logs what it would star and changes nothing.
+6. Start the app and read its **Log** tab. It runs `mailstar doctor` first, then checks mail every 15 minutes.
+
+Your rules are in `rules.md` in the app's folder under `addon_configs`
+(shown as `app_configs` in some apps), written on the first start.
+Home Assistant keeps the app's settings, passwords included, and puts them in
+its backups, so encrypt those.
 
 ## Docker
 
@@ -84,19 +95,24 @@ Changes take effect on the next pass.
 
 ## Using an API key instead of your plan
 
-In `config.toml`:
+On Home Assistant, change **Sort mail with** in the app's Configuration tab.
+Elsewhere, in `config.toml`:
 ```toml
 [backend]
-kind = "anthropic-api"
+kind = "anthropic-api"   # or "gemini-api"
 ```
-and set `ANTHROPIC_API_KEY` for the service (for systemd, add
-`Environment=ANTHROPIC_API_KEY=...` in an override, or `EnvironmentFile=`).
-The default API model is `claude-haiku-5-5`.
+and set `ANTHROPIC_API_KEY` or `GEMINI_API_KEY` for the service (for systemd,
+add `Environment=ANTHROPIC_API_KEY=...` in an override, or `EnvironmentFile=`).
+The default models are `claude-haiku-5-5` and `gemini-3.5-flash-lite`.
+
+Google AI Pro and Ultra subscriptions aren't supported: they only work through
+Antigravity CLI, whose terms don't allow using it as a model backend for other
+tools.
 
 ## Usage
 
 New mail is sent in batches of up to 25 emails per request, on Haiku, and
-only when there is new mail. The plan backend counts against your Claude
+only when there is new mail. With Gemini it uses Flash-Lite. The plan backend counts against your Claude
 plan's usage limits, shared with your other Claude use.
 
 ## Troubleshooting

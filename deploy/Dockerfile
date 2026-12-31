@@ -1,5 +1,3 @@
-# For machines that run containers (for example a Home Assistant
-# Supervised/Container install or any Docker host).
 FROM node:22-slim
 RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-pip ca-certificates \
     && rm -rf /var/lib/apt/lists/* \

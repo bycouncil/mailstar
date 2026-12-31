@@ -2,12 +2,24 @@
 
 from __future__ import annotations
 
+import json
 import os
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
 DEFAULT_CONFIG = "~/.config/mailstar/config.toml"
+DEFAULT_MODELS = {
+    "claude-cli": "haiku",
+    "anthropic-api": "claude-haiku-5-5",
+    "gemini-api": "gemini-3.5-flash-lite",
+}
+KEY_ENVS = {"anthropic-api": "ANTHROPIC_API_KEY", "gemini-api": "GEMINI_API_KEY"}
+PROVIDERS = {
+    "claude-plan": ("claude-cli", "claude_oauth_token"),
+    "claude-api": ("anthropic-api", "anthropic_api_key"),
+    "gemini-api": ("gemini-api", "gemini_api_key"),
+}
 
 
 class ConfigError(Exception):
@@ -23,8 +35,11 @@ class Account:
     mailbox: str = "INBOX"
     password_file: str | None = None
     password_env: str | None = None
+    secret: str | None = field(default=None, init=False, repr=False)
 
     def password(self) -> str:
+        if self.secret:
+            return self.secret.strip()
         if self.password_env:
             value = os.environ.get(self.password_env)
             if not value:
@@ -41,18 +56,21 @@ class Account:
 
 @dataclass
 class Backend:
-    kind: str = "claude-cli"  # "claude-cli" (Claude plan) or "anthropic-api" (API key)
+    kind: str = "claude-cli"
     model: str | None = None
     claude_path: str = "claude"
     restricted: bool = True
     cli_extra_args: list[str] = field(default_factory=list)
-    api_key_env: str = "ANTHROPIC_API_KEY"
+    api_key_env: str | None = None
     timeout_seconds: int = 240
 
     def resolved_model(self) -> str:
         if self.model:
             return self.model
-        return "haiku" if self.kind == "claude-cli" else "claude-haiku-5-5"
+        return DEFAULT_MODELS[self.kind]
+
+    def resolved_key_env(self) -> str:
+        return self.api_key_env or KEY_ENVS[self.kind]
 
 
 @dataclass
@@ -84,7 +102,43 @@ def _resolve(base: Path, value: str) -> Path:
     return path if path.is_absolute() else (base / path)
 
 
+def load_options(path: str | os.PathLike) -> Config:
+    """Read the settings Home Assistant saves from the app's Configuration tab."""
+    options_path = Path(path)
+    try:
+        options = json.loads(options_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as err:
+        raise ConfigError(f"can't read {options_path}: {err}") from err
+
+    provider = options.get("provider") or "claude-plan"
+    if provider not in PROVIDERS:
+        raise ConfigError(f"provider must be one of {', '.join(PROVIDERS)}")
+    kind, credential = PROVIDERS[provider]
+    if not options.get(credential):
+        raise ConfigError(f"{provider} needs {credential}")
+
+    accounts, passwords = [], []
+    for entry in options.get("accounts") or []:
+        entry = {key: value for key, value in entry.items() if value not in (None, "")}
+        passwords.append(entry.pop("password", None))
+        accounts.append(entry)
+    if not accounts:
+        raise ConfigError("no email accounts yet")
+
+    general = {key: options[key] for key in ("interval_minutes", "dry_run") if key in options}
+    general["rules_file"] = "/config/rules.md"
+    cfg = _build({"general": general, "backend": {"kind": kind}, "accounts": accounts}, options_path)
+    for acct, password in zip(cfg.accounts, passwords):
+        if not password:
+            raise ConfigError(f"{acct.name}: password is empty")
+        acct.secret = password
+    return cfg
+
+
 def load(path: str | os.PathLike | None = None) -> Config:
+    options_path = os.environ.get("MAILSTAR_OPTIONS")
+    if options_path and not path:
+        return load_options(options_path)
     cfg_path = Path(path or os.environ.get("MAILSTAR_CONFIG") or DEFAULT_CONFIG).expanduser()
     try:
         data = tomllib.loads(cfg_path.read_text(encoding="utf-8"))
@@ -92,7 +146,10 @@ def load(path: str | os.PathLike | None = None) -> Config:
         raise ConfigError(f"no config at {cfg_path} (copy config.example.toml there)") from err
     except tomllib.TOMLDecodeError as err:
         raise ConfigError(f"{cfg_path}: {err}") from err
+    return _build(data, cfg_path)
 
+
+def _build(data: dict, cfg_path: Path) -> Config:
     base = cfg_path.parent
     general = dict(data.get("general", {}))
     state_dir = Path(os.environ.get("XDG_STATE_HOME", "~/.local/state")).expanduser() / "mailstar"
@@ -115,8 +172,8 @@ def load(path: str | os.PathLike | None = None) -> Config:
         backend = Backend(**data.get("backend", {}))
     except TypeError as err:
         raise ConfigError(f"bad [backend] section: {err}") from err
-    if backend.kind not in ("claude-cli", "anthropic-api"):
-        raise ConfigError("backend.kind must be 'claude-cli' or 'anthropic-api'")
+    if backend.kind not in DEFAULT_MODELS:
+        raise ConfigError(f"backend.kind must be one of {', '.join(DEFAULT_MODELS)}")
 
     rules_file = _resolve(base, general.pop("rules_file", "rules.md"))
     state_file = _resolve(base, general.pop("state_file", str(state_dir / "state.json")))

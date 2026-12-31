@@ -1,0 +1,40 @@
+configuration:
+  provider:
+    name: Sort mail with
+    description: claude-plan uses your Claude subscription. claude-api and gemini-api use an API key, billed by usage.
+  claude_oauth_token:
+    name: Claude plan token
+    description: For claude-plan. The token printed by `claude setup-token`.
+  anthropic_api_key:
+    name: Anthropic API key
+    description: For claude-api.
+  gemini_api_key:
+    name: Gemini API key
+    description: For gemini-api. On Gemini's free tier, Google may use your email text to improve its products.
+  accounts:
+    name: Email accounts
+    description: The IMAP inboxes to check.
+    fields:
+      name:
+        name: Name
+        description: A short label used in the log. Changing it re-sorts the last day of mail.
+      host:
+        name: IMAP server
+        description: For example imap.gmail.com.
+      port:
+        name: Port
+        description: Leave empty for 993.
+      username:
+        name: Username
+        description: Usually the full email address.
+      password:
+        name: Password
+        description: Use an app password if the account has two-factor sign-in. Gmail needs one.
+      mailbox:
+        name: Mailbox
+        description: Leave empty for INBOX.
+  interval_minutes:
+    name: Minutes between checks
+  dry_run:
+    name: Dry run
+    description: Log what would be starred without changing any mail.
