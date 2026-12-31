@@ -27,7 +27,7 @@ schema:
   accounts:
     - username: str
       password: password
-      host: str
+      host: str?
       port: port?
       mailbox: str?
   interval_minutes: int(1,1440)

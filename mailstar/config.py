@@ -29,8 +29,8 @@ class ConfigError(Exception):
 @dataclass
 class Account:
     name: str
-    host: str
     username: str
+    host: str | None = None
     port: int = 993
     mailbox: str = "INBOX"
     password_file: str | None = None

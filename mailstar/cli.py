@@ -60,7 +60,7 @@ def cmd_doctor(args) -> int:
         try:
             with Mailbox(acct) as mb:
                 newest = mb.newest_uid()
-            print(f"account: {acct.name}: signed in, {acct.mailbox} newest UID {newest}")
+            print(f"account: {acct.name}: signed in to {mb.host}, {acct.mailbox} newest UID {newest}")
         except (MailboxError, ConfigError) as err:
             ok = False
             print(f"account: {acct.name}: FAILED: {err}")

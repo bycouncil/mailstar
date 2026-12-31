@@ -13,6 +13,7 @@ import ssl
 from dataclasses import dataclass
 
 from .config import Account
+from .detect import DetectError, imap_host
 
 STAR = r"\Flagged"
 
@@ -69,14 +70,16 @@ class Mailbox:
         self.imap_factory = imap_factory
         self.conn = None
         self.uidvalidity = 0
+        self.host = account.host
 
     def __enter__(self):
         try:
             if self.imap_factory:
                 self.conn = self.imap_factory(self.account)
             else:
+                self.host = self.host or imap_host(self.account.username)
                 self.conn = imaplib.IMAP4_SSL(
-                    self.account.host,
+                    self.host,
                     self.account.port,
                     ssl_context=ssl.create_default_context(),
                     timeout=self.timeout,
@@ -88,7 +91,7 @@ class Mailbox:
             if not vals:
                 raise MailboxError("server sent no UIDVALIDITY")
             self.uidvalidity = int(vals[-1])
-        except (OSError, imaplib.IMAP4.error) as err:
+        except (OSError, imaplib.IMAP4.error, DetectError) as err:
             raise MailboxError(f"{self.account.name}: {err}") from err
         return self
 

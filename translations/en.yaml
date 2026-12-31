@@ -23,7 +23,7 @@ configuration:
         description: Use an app password if the account has two-factor sign-in. Gmail needs one.
       host:
         name: IMAP server
-        description: For example imap.gmail.com.
+        description: Leave empty to find it from the email address.
       port:
         name: Port
         description: Leave empty for 993.
