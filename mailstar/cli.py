@@ -11,7 +11,7 @@ import time
 from importlib import resources
 from pathlib import Path
 
-from . import __version__, backends
+from . import __version__, alerts, backends
 from .classify import build_prompt, parse_answer
 from .config import DEFAULT_CONFIG, ConfigError, load
 from .mailbox import Mailbox, MailboxError
@@ -54,7 +54,7 @@ def cmd_doctor(args) -> int:
     ok = True
     cfg = load(args.config)
     print(f"config:  {cfg.path}")
-    print(f"rules:   {cfg.rules_file} ({len(cfg.rules())} characters)")
+    print(f"rules:   {cfg.rules_file or 'from the settings'} ({len(cfg.rules())} characters)")
     print(f"state:   {cfg.state_file}")
     for acct in cfg.accounts:
         try:
@@ -79,6 +79,12 @@ def cmd_doctor(args) -> int:
     except Exception as err:
         ok = False
         print(f"         test sort FAILED: {err}")
+    if alerts.available():
+        try:
+            print(f"alerts:  {alerts.check(cfg.alert_action)}")
+        except Exception as err:
+            ok = False
+            print(f"alerts:  FAILED: {err}")
     print("\nall good" if ok else "\nfix the FAILED lines above")
     return 0 if ok else 1
 
@@ -89,13 +95,17 @@ def cmd_run(args) -> int:
         cfg.dry_run = True
     try:
         with single_instance(cfg.lock_file):
+            watch = alerts.Alerts(cfg.alert_action) if alerts.available() else None
             while True:
                 try:
-                    run_once(cfg)
+                    problems = run_once(cfg).problems
                 except ConfigError:
                     raise
-                except Exception:
+                except Exception as err:
                     log.exception("pass failed")
+                    problems = {"pass": f"Checking mail failed: {err}"}
+                if watch:
+                    watch.update(problems)
                 if args.once:
                     return 0
                 time.sleep(max(60, cfg.interval_minutes * 60))

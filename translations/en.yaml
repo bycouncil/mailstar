@@ -30,8 +30,25 @@ configuration:
       mailbox:
         name: Mailbox
         description: Leave empty for INBOX.
+  star:
+    name: Star
+    description: What to star, one rule per row, in plain English. Name people or domains to always star them.
+    fields:
+      rule:
+        name: Rule
+        description: For example "Always star mail from my accountant (accountant@example.com)."
+  dont_star:
+    name: Don't star
+    description: What to leave alone, one rule per row.
+    fields:
+      rule:
+        name: Rule
+        description: For example "Never star mail from linkedin.com."
   interval_minutes:
     name: Minutes between checks
+  alert_action:
+    name: Send alerts to
+    description: A notify action, for example notify.mobile_app_pixel_9. mailstar uses it when something has been failing for an hour. Leave empty to show alerts inside Home Assistant.
   dry_run:
     name: Dry run
     description: Log what would be starred without changing any mail.

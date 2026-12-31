@@ -7,6 +7,7 @@ import logging
 from dataclasses import dataclass, field
 
 from . import backends
+from .alerts import SORTING
 from .classify import AnswerError, build_prompt, parse_answer
 from .config import Account, Config
 from .extract import summarize
@@ -24,6 +25,7 @@ class Pause(Exception):
 class Result:
     checked: int = 0
     starred: list[tuple[str, int, str]] = field(default_factory=list)
+    problems: dict[str, str] = field(default_factory=dict)
 
 
 def _chunks(items, size):
@@ -107,9 +109,12 @@ def run_once(cfg: Config, ask=backends.ask, imap_factory=None, today=None) -> Re
             sort_account(cfg, acct, state, result, ask=ask, imap_factory=imap_factory, today=today)
         except Pause as err:
             log.warning("pausing until next check: %s", err)
+            result.problems[SORTING] = f"Can't sort mail: {err}"
             break
         except Exception as err:
-            log.error("%s: %s", acct.name, err)
+            reason = str(err).removeprefix(f"{acct.name}: ")
+            log.error("%s: %s", acct.name, reason)
+            result.problems[acct.name] = f"{acct.name}: {reason}"
     log.info("checked %d new emails, %s %d", result.checked,
              "would star" if cfg.dry_run else "starred", len(result.starred))
     return result

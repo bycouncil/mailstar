@@ -1,5 +1,5 @@
 name: mailstar
-version: "0.2.1"
+version: "0.3.0"
 slug: mailstar
 description: Star important new mail with Claude or Gemini
 url: https://github.com/bycouncil/mailstar
@@ -9,15 +9,32 @@ arch:
 init: false
 startup: application
 boot: auto
-map:
-  - addon_config:rw
+homeassistant_api: true
 options:
   ai_provider: Claude subscription
   claude_oauth_token: ""
   anthropic_api_key: ""
   gemini_api_key: ""
   accounts: []
+  star:
+    - rule: "A real person writing to me directly (not a bulk send) who expects a reply or is waiting on me."
+    - rule: "Money that needs action: a bill or invoice I have to pay, a failed or declined payment, a refund problem, a bank, tax or payroll notice."
+    - rule: "Security I didn't start: a new sign-in, a password or 2FA change, a suspicious-activity warning."
+    - rule: "An account, service or domain about to expire, be suspended or stop working."
+    - rule: "Legal, government, insurance or contract mail."
+    - rule: "Results of a review or application I'm waiting on (for example an app store review, a job or visa application, a grant)."
+    - rule: "A customer or user writing to a business address with a question, complaint or bug report."
+    - rule: "A change to an appointment, booking, flight or delivery that needs me to do something."
+  dont_star:
+    - rule: "Newsletters, marketing, sales, promotions and \"deals\", even if they say urgent."
+    - rule: "Social network notifications, likes, follows, digests and community forums."
+    - rule: "Routine receipts, order confirmations and shipping updates with nothing to do."
+    - rule: "\"Your statement is ready\", monthly summaries, usage reports, analytics."
+    - rule: "One-time sign-in codes and links I just asked for."
+    - rule: "Surveys, feedback requests, webinars, event invites from companies."
+    - rule: "Automated alerts that report success or need no action."
   interval_minutes: 15
+  alert_action: ""
   dry_run: false
 schema:
   ai_provider: list(Claude subscription|Claude API|Gemini API)
@@ -30,5 +47,10 @@ schema:
       host: str?
       port: port?
       mailbox: str?
+  star:
+    - rule: str
+  dont_star:
+    - rule: str
   interval_minutes: int(1,1440)
+  alert_action: str?
   dry_run: bool
