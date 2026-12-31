@@ -29,7 +29,7 @@ class Fetched:
     raw: bytes
 
 
-def _quote(name: str) -> str:
+def quote(name: str) -> str:
     if re.fullmatch(r"[A-Za-z0-9_./-]+", name):
         return name
     return '"' + name.replace("\\", "\\\\").replace('"', '\\"') + '"'
@@ -63,6 +63,34 @@ def parse_fetch(data) -> list[Fetched]:
     return out
 
 
+def run(command, *args, what: str):
+    """Run one IMAP command and turn any failure into MailboxError."""
+    try:
+        return _check(*command(*args), what)
+    except (OSError, imaplib.IMAP4.error) as err:
+        raise MailboxError(f"{what}: {err}") from err
+
+
+def day(date: dt.date) -> str:
+    months = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+    return f"{date.day}-{months[date.month - 1]}-{date.year}"
+
+
+def connect(account: Account, timeout: float = 60, imap_factory=None):
+    """Sign in; returns the connection and the server's name."""
+    host = account.host
+    try:
+        if imap_factory:
+            conn = imap_factory(account)
+        else:
+            host = host or imap_host(account.username)
+            conn = imaplib.IMAP4_SSL(host, account.port, ssl_context=ssl.create_default_context(), timeout=timeout)
+        _check(*conn.login(account.username, account.password()), "login")
+    except (OSError, imaplib.IMAP4.error, DetectError) as err:
+        raise MailboxError(f"{account.name}: {err}") from err
+    return conn, host
+
+
 class Mailbox:
     def __init__(self, account: Account, timeout: float = 60, imap_factory=None):
         self.account = account
@@ -73,25 +101,15 @@ class Mailbox:
         self.host = account.host
 
     def __enter__(self):
+        self.conn, self.host = connect(self.account, self.timeout, self.imap_factory)
         try:
-            if self.imap_factory:
-                self.conn = self.imap_factory(self.account)
-            else:
-                self.host = self.host or imap_host(self.account.username)
-                self.conn = imaplib.IMAP4_SSL(
-                    self.host,
-                    self.account.port,
-                    ssl_context=ssl.create_default_context(),
-                    timeout=self.timeout,
-                )
-            _check(*self.conn.login(self.account.username, self.account.password()), "login")
-            _check(*self.conn.select(_quote(self.account.mailbox)), f"select {self.account.mailbox}")
+            _check(*self.conn.select(quote(self.account.mailbox)), f"select {self.account.mailbox}")
             _, vals = self.conn.response("UIDVALIDITY")
             vals = [v for v in (vals or []) if v]
             if not vals:
                 raise MailboxError("server sent no UIDVALIDITY")
             self.uidvalidity = int(vals[-1])
-        except (OSError, imaplib.IMAP4.error, DetectError) as err:
+        except (OSError, imaplib.IMAP4.error) as err:
             raise MailboxError(f"{self.account.name}: {err}") from err
         return self
 
@@ -117,9 +135,8 @@ class Mailbox:
         # "n:*" always matches the newest message, even below n, so filter.
         return [u for u in self._search(f"UID {last_uid + 1}:*") if u > last_uid]
 
-    def uids_since(self, day: dt.date) -> list[int]:
-        months = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
-        return self._search(f"SINCE {day.day}-{months[day.month - 1]}-{day.year}")
+    def uids_since(self, date: dt.date) -> list[int]:
+        return self._search(f"SINCE {day(date)}")
 
     def newest_uid(self) -> int:
         uids = self._search("ALL")

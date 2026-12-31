@@ -1,3 +1,4 @@
+import copy
 import datetime as dt
 import io
 import json
@@ -13,6 +14,7 @@ from mailstar.alerts import Alerts
 from mailstar.classify import AnswerError, build_prompt, parse_answer
 from mailstar.config import RULES_INTRO, Backend, ConfigError, load, load_options
 from mailstar.extract import summarize
+from mailstar.history import History
 from mailstar.mailbox import parse_fetch
 from mailstar.sorter import run_once
 
@@ -34,18 +36,26 @@ def make_raw(sender="Dana <dana@example.com>", subject="Hello", body="Hi there",
 class FakeIMAP:
     """Just enough of imaplib.IMAP4 for the sorter."""
 
-    def __init__(self, messages, uidvalidity=7):
+    capabilities = ("IMAP4REV1", "X-GM-EXT-1")
+
+    def __init__(self, messages, uidvalidity=7, searches=None):
         self.messages = dict(messages)
+        self.searches = searches or {}  # (folder, start of criteria) -> uids
+        self.folder, self.writable = None, False
         self.uidvalidity = uidvalidity
         self.commands = []
 
     def __call__(self, account):
-        return self
+        return copy.copy(self)  # a new connection to the same messages
 
     def login(self, user, password):
         return "OK", [b"logged in"]
 
-    def select(self, mailbox):
+    def list(self):
+        return "OK", [b'(\\HasNoChildren) "/" "INBOX"', b'(\\Sent) "/" "[Gmail]/Sent Mail"', b'(\\All) "/" "[Gmail]/All Mail"']
+
+    def select(self, mailbox, readonly=False):
+        self.folder, self.writable = mailbox.strip('"'), not readonly
         return "OK", [str(len(self.messages)).encode()]
 
     def response(self, code):
@@ -58,6 +68,10 @@ class FakeIMAP:
         self.commands.append((command, args))
         if command == "SEARCH":
             criteria = args[1]
+            if self.folder != "INBOX" or not self.writable:
+                hits = next((u for (folder, start), u in self.searches.items()
+                             if folder == self.folder and criteria.startswith(start)), [])
+                return "OK", [" ".join(map(str, hits)).encode()]
             uids = sorted(self.messages)
             m = re.match(r"UID (\d+):\*", criteria)
             if m:
@@ -68,6 +82,10 @@ class FakeIMAP:
             return "OK", [" ".join(map(str, hits)).encode()]
         if command == "FETCH":
             out = []
+            if "X-GM-LABELS" in args[1]:
+                return "OK", [b'1 (X-GM-LABELS ("\\\\Important" work) UID %d)' % int(u) for u in args[0].split(",")]
+            if args[1] == "(UID FLAGS)":
+                return "OK", [b"1 (UID %d FLAGS (%s))" % (int(u), b"\\Seen" if int(u) % 2 else b"") for u in args[0].split(",")]
             for u in map(int, args[0].split(",")):
                 if u in self.messages:
                     flags, raw = self.messages[u]
@@ -75,6 +93,7 @@ class FakeIMAP:
                     out += [(meta.encode(), raw), b")"]
             return "OK", out
         if command == "STORE":
+            assert self.writable
             assert args[1] == "+FLAGS.SILENT" and args[2] == r"(\Flagged)", args
             for u in map(int, args[0].split(",")):
                 self.messages[u][0].add(r"\Flagged")
@@ -233,6 +252,89 @@ class AlertTests(unittest.TestCase):
         self.assertEqual([c.args[0] for c in call.call_args_list[:2]], ["/notify/phone", "/persistent_notification/create"])
 
 
+class HistoryTests(Base):
+    ANN = "Ann <ann@example.com>"
+
+    def sort(self, messages, searches=None, picks=(), **changes):
+        cfg = self.cfg()
+        for key, value in changes.items():
+            setattr(cfg, key, value)
+        # The sorter and the history lookups each get a connection of their own over the same messages.
+        main = FakeIMAP(messages, searches=searches)
+        side = FakeIMAP({}, searches=searches)
+        side.messages = main.messages
+        conns, self.prompts, self.side = iter((main, side)), [], side
+
+        def ask(backend, prompt):
+            self.prompts.append(prompt)
+            return json.dumps({"important": [{"id": i, "why": "x"} for i in picks]})
+
+        with self.assertLogs("mailstar") as logs:
+            run_once(cfg, ask=ask, imap_factory=lambda acct: next(conns), today=dt.date(2026, 12, 30))
+        self.logs = "\n".join(logs.output)
+        return json.loads((self.dir / "state.json").read_text())["accounts"]["a"]
+
+    def history(self):
+        return json.loads(re.search(r"new emails as JSON.*?<(emails_\w+)>\n(.*?)\n</\1>", self.prompts[-1], re.S).group(2))[0].get("history")
+
+    def test_facts_reach_the_prompt(self):
+        self.write_config("first_run_backfill_days = 1")
+        mail = {5: (set(), make_raw(self.ANN, headers={"In-Reply-To": "<sent1@me>", "Message-ID": "<n5@x>"}))}
+        self.sort(mail, {("[Gmail]/Sent Mail", 'TO "ann@example.com" SINCE 30-Dec-2025'): [1, 2],
+                         ("[Gmail]/Sent Mail", 'HEADER Message-ID "<sent1@me>"'): [1],
+                         ("[Gmail]/All Mail", 'FROM "ann@example.com" SINCE 1-Oct-2026 BEFORE 30-Dec-2026'): [1, 2, 3]})
+        self.assertEqual(self.history(), {"answers_your_email": True, "you_wrote_to_them": 2, "earlier_emails": 3,
+                                          "you_read": 2, "you_answered": 0, "gmail_important": True})
+        self.assertNotIn("STORE", [c for c, _ in self.side.commands])
+
+    def test_own_stars_are_noted_and_yours_become_examples(self):
+        self.write_config("first_run_backfill_days = 1")
+        mail = {5: (set(), make_raw(self.ANN, headers={"Message-ID": "<n5@x>"})),
+                3: ({r"\Flagged"}, make_raw("Bob <bob@x.org>", "Old one", headers={"Message-ID": "<n3@x>"}))}
+        entry = self.sort(mail, {("[Gmail]/All Mail", "FLAGGED"): [3]}, picks=["m2"])
+        self.assertEqual([s["id"] for s in entry["starred"]], ["<n5@x>"])
+        self.assertIn('"starred_by_hand"', self.prompts[0])
+        self.assertIn("Old one", self.prompts[0])
+
+        mail = {5: (set(), mail[5][1]), 6: (set(), make_raw("Cy <cy@x.org>"))}
+        self.sort(mail, {("[Gmail]/All Mail", 'HEADER Message-ID "<n5@x>" UNFLAGGED'): [5]})
+        self.assertIn('"star_removed"', self.prompts[0])
+        self.assertNotIn('"starred_by_hand": [', self.prompts[0])
+
+    def test_upgrade_ignores_stars_of_unknown_origin(self):
+        (self.dir / "state.json").write_text('{"accounts": {"a": {"uidvalidity": 7, "last_uid": 4}}}')
+        mail = {3: ({r"\Flagged"}, make_raw(headers={"Message-ID": "<n3@x>"})), 5: (set(), make_raw(self.ANN))}
+        entry = self.sort(mail, {("[Gmail]/All Mail", "FLAGGED"): [3]})
+        self.assertEqual(entry["ignored_stars"], ["<n3@x>"])
+        self.assertNotIn("Past emails", self.prompts[0])
+
+    def test_failure_or_off_sorts_without_history(self):
+        self.write_config("first_run_backfill_days = 1")
+        with mock.patch.object(FakeIMAP, "list", side_effect=OSError("down")):
+            self.sort({5: (set(), make_raw(self.ANN))})
+        self.assertIsNone(self.history())
+        self.assertIn("sorting without mail history", self.logs)
+        (self.dir / "state.json").unlink()
+        self.sort({5: (set(), make_raw(self.ANN))}, use_history=False)
+        self.assertIsNone(self.history())
+
+    def test_sender_cannot_break_the_search(self):
+        self.write_config("first_run_backfill_days = 1")
+        raw = make_raw(self.ANN).replace(b"Ann <ann@example.com>", b'"a\\" ALL"@example.com')
+        raw = raw.replace(b"Subject:", b'In-Reply-To: <x" ALL@y>\nSubject:')
+        self.sort({5: (set(), raw)})
+        searches = [args[1] for command, args in self.side.commands if command == "SEARCH"]
+        self.assertTrue(searches)
+        self.assertFalse([s for s in searches if "ALL" in s])
+
+    def test_lookups_stop_when_time_is_up(self):
+        clock = iter([0] + [1000] * 50)
+        side = FakeIMAP({})
+        with History(self.cfg().accounts[0], imap_factory=side, clock=lambda: next(clock)) as past:
+            past.gmail = False
+            self.assertEqual(past.facts({5: summarize(make_raw(self.ANN))}), {5: {}})
+
+
 class DetectTests(unittest.TestCase):
     @staticmethod
     def server(host, auth="password-cleartext"):
@@ -388,7 +490,7 @@ class SorterTests(Base):
         self.assertEqual(sorted(u for _, u, _ in result.starred), [2, 5])
         self.assertEqual({c[0] for c in imap.commands}, {"SEARCH", "FETCH", "STORE"})
         state = json.loads((self.dir / "state.json").read_text())
-        self.assertEqual(state["accounts"]["a"], {"uidvalidity": 7, "last_uid": 5})
+        self.assertEqual({k: state["accounts"]["a"][k] for k in ("uidvalidity", "last_uid")}, {"uidvalidity": 7, "last_uid": 5})
 
     def test_limit_pauses_without_losing_mail(self):
         self.write_config("first_run_backfill_days = 2")

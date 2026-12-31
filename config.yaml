@@ -1,5 +1,5 @@
 name: mailstar
-version: "0.3.0"
+version: "0.4.0"
 slug: mailstar
 description: Star important new mail with Claude or Gemini
 url: https://github.com/bycouncil/mailstar
@@ -33,6 +33,7 @@ options:
     - rule: "One-time sign-in codes and links I just asked for."
     - rule: "Surveys, feedback requests, webinars, event invites from companies."
     - rule: "Automated alerts that report success or need no action."
+  use_history: true
   interval_minutes: 15
   alert_action: ""
   dry_run: false
@@ -51,6 +52,7 @@ schema:
     - rule: str
   dont_star:
     - rule: str
+  use_history: bool
   interval_minutes: int(1,1440)
   alert_action: str?
   dry_run: bool

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import email
 import email.policy
+import email.utils
 import re
 from dataclasses import dataclass
 from html.parser import HTMLParser
@@ -19,6 +20,9 @@ class Summary:
     mailing_list: bool
     automated: bool
     body: str
+    address: str = ""
+    message_id: str = ""
+    in_reply_to: str = ""
 
     def as_dict(self, ref: str) -> dict:
         data = {
@@ -123,6 +127,11 @@ def _body(msg) -> str:
     return ""
 
 
+def message_ids(value: str) -> list[str]:
+    """Message ids that are safe to put in an IMAP search."""
+    return re.findall(r"<[!#-;=?-\[\]-~]{3,250}>", value)
+
+
 def summarize(raw: bytes, body_chars: int = 1500) -> Summary:
     msg = email.message_from_bytes(raw, policy=email.policy.default)
     auto = _header(msg, "Auto-Submitted").lower()
@@ -136,4 +145,7 @@ def summarize(raw: bytes, body_chars: int = 1500) -> Summary:
         mailing_list=bool(_header(msg, "List-Id") or _header(msg, "List-Unsubscribe")),
         automated=(auto not in ("", "no")) or precedence in ("bulk", "list", "junk"),
         body=_clean(_body(msg), body_chars),
+        address=email.utils.parseaddr(_header(msg, "From"))[1],
+        message_id=next(iter(message_ids(_header(msg, "Message-ID"))), ""),
+        in_reply_to=next(iter(message_ids(_header(msg, "In-Reply-To"))), ""),
     )
