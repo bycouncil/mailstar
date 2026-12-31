@@ -65,9 +65,9 @@ Needs Home Assistant OS or Supervised.
 1. Go to **Settings > Apps > Install app**. In the app store open the menu, choose **Repositories** and add `https://github.com/bycouncil/mailstar`.
 2. Install **mailstar** from the store. Home Assistant builds it on your machine, which takes a few minutes.
 3. In the app's **Configuration** tab, pick what sorts your mail and fill in the matching field:
-   - **claude-plan** (no API bill): on any computer with Claude Code, run `claude setup-token`, sign in, and paste the token it prints into **Claude plan token**.
-   - **claude-api**: an Anthropic API key.
-   - **gemini-api**: a Gemini API key from Google AI Studio.
+   - **Claude subscription** (no API bill): on any computer with Claude Code, run `claude setup-token`, sign in, and paste the token it prints into **Claude subscription token**.
+   - **Claude API**: an Anthropic API key.
+   - **Gemini API**: a Gemini API key from Google AI Studio.
 4. Add each inbox under **Email accounts**: the email address and password are enough for most providers. Gmail needs an app password (see step 3 of the Linux setup).
 5. To try it first, turn on **Dry run**: it logs what it would star and changes nothing.
 6. Start the app and read its **Log** tab. It runs `mailstar doctor` first, then checks mail every 15 minutes.

@@ -16,9 +16,9 @@ DEFAULT_MODELS = {
 }
 KEY_ENVS = {"anthropic-api": "ANTHROPIC_API_KEY", "gemini-api": "GEMINI_API_KEY"}
 PROVIDERS = {
-    "claude-plan": ("claude-cli", "claude_oauth_token"),
-    "claude-api": ("anthropic-api", "anthropic_api_key"),
-    "gemini-api": ("gemini-api", "gemini_api_key"),
+    "Claude subscription": ("claude-cli", "claude_oauth_token"),
+    "Claude API": ("anthropic-api", "anthropic_api_key"),
+    "Gemini API": ("gemini-api", "gemini_api_key"),
 }
 
 
@@ -110,9 +110,9 @@ def load_options(path: str | os.PathLike) -> Config:
     except (OSError, json.JSONDecodeError) as err:
         raise ConfigError(f"can't read {options_path}: {err}") from err
 
-    provider = options.get("provider") or "claude-plan"
+    provider = options.get("ai_provider") or "Claude subscription"
     if provider not in PROVIDERS:
-        raise ConfigError(f"provider must be one of {', '.join(PROVIDERS)}")
+        raise ConfigError(f"ai_provider must be one of {', '.join(PROVIDERS)}")
     kind, credential = PROVIDERS[provider]
     if not options.get(credential):
         raise ConfigError(f"{provider} needs {credential}")

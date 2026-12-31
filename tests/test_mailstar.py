@@ -153,13 +153,13 @@ class HomeAssistantTests(Base):
         self.assertEqual([a.name for a in cfg.accounts], ["me@example.com", "me@example.com Work"])
 
     def test_provider_picks_backend_and_needs_its_key(self):
-        for provider, kind, key in (("claude-plan", "claude-cli", "claude_oauth_token"),
-                                    ("claude-api", "anthropic-api", "anthropic_api_key"),
-                                    ("gemini-api", "gemini-api", "gemini_api_key")):
-            cfg = load_options(self.options(accounts=[self.ACCOUNT], provider=provider, **{key: "k"}))
+        for provider, kind, key in (("Claude subscription", "claude-cli", "claude_oauth_token"),
+                                    ("Claude API", "anthropic-api", "anthropic_api_key"),
+                                    ("Gemini API", "gemini-api", "gemini_api_key")):
+            cfg = load_options(self.options(accounts=[self.ACCOUNT], ai_provider=provider, **{key: "k"}))
             self.assertEqual(cfg.backend.kind, kind)
             with self.assertRaises(ConfigError):
-                load_options(self.options(accounts=[self.ACCOUNT], provider=provider, **{key: ""}))
+                load_options(self.options(accounts=[self.ACCOUNT], ai_provider=provider, **{key: ""}))
 
     def test_needs_an_account_with_a_password(self):
         for accounts in ([], [{**self.ACCOUNT, "password": ""}]):
