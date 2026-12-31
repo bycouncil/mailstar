@@ -9,6 +9,7 @@ arch:
 init: false
 startup: application
 boot: auto
+homeassistant_api: true
 options:
   ai_provider: Claude subscription
   claude_oauth_token: ""
@@ -33,6 +34,7 @@ options:
     - rule: "Surveys, feedback requests, webinars, event invites from companies."
     - rule: "Automated alerts that report success or need no action."
   interval_minutes: 15
+  alert_action: ""
   dry_run: false
 schema:
   ai_provider: list(Claude subscription|Claude API|Gemini API)
@@ -50,4 +52,5 @@ schema:
   dont_star:
     - rule: str
   interval_minutes: int(1,1440)
+  alert_action: str?
   dry_run: bool

@@ -8,7 +8,8 @@ from email.message import EmailMessage
 from pathlib import Path
 from unittest import mock
 
-from mailstar import __version__, backends, detect
+from mailstar import __version__, alerts, backends, detect
+from mailstar.alerts import Alerts
 from mailstar.classify import AnswerError, build_prompt, parse_answer
 from mailstar.config import RULES_INTRO, Backend, ConfigError, load, load_options
 from mailstar.extract import summarize
@@ -185,6 +186,51 @@ class HomeAssistantTests(Base):
         root = Path(__file__).parent.parent
         self.assertIn(f'version: "{__version__}"', (root / "config.yaml").read_text())
         self.assertIn(f'version = "{__version__}"', (root / "pyproject.toml").read_text())
+
+
+class AlertTests(unittest.TestCase):
+    def setUp(self):
+        self.now, self.sent = 0, []
+        self.alerts = Alerts("notify.phone", send=lambda action, title, text: self.sent.append((title, text)), clock=lambda: self.now)
+
+    def passes(self, *steps):
+        for minutes, problems in steps:
+            self.now = minutes * 60
+            self.alerts.update(problems)
+        return [title.removeprefix("mailstar ") for title, _ in self.sent]
+
+    def test_short_problem_is_quiet(self):
+        self.assertEqual(self.passes((0, {"a": "a: x"}), (45, {"a": "a: x"}), (60, {}), (75, {"a": "a: x"})), [])
+
+    def test_lasting_problem_alerts_once_then_says_it_works(self):
+        bad = {"a": "a: x"}
+        self.assertEqual(self.passes((0, bad), (60, bad), (75, bad), (600, bad), (615, {}), (630, {})), ["needs attention", "is working again"])
+
+    def test_second_problem_alerts_too(self):
+        a, both = {"a": "a: x"}, {"a": "a: x", "b": "b: y"}
+        self.assertEqual(len(self.passes((0, a), (60, a), (75, both), (135, both))), 2)
+        self.assertEqual(self.sent[-1][1], "a: x\nb: y")
+
+    def test_paused_pass_keeps_unchecked_accounts(self):
+        self.passes((0, {"a": "a: x"}), (30, {"sorting": "limit"}), (60, {"a": "a: x"}))
+        self.assertEqual(self.sent, [("mailstar needs attention", "a: x")])
+
+    def test_failed_send_is_tried_again(self):
+        real, self.alerts.send = self.alerts.send, mock.Mock(side_effect=OSError("down"))
+        with self.assertLogs("mailstar", "WARNING"):
+            self.passes((0, {"a": "a: x"}), (60, {"a": "a: x"}))
+        self.alerts.send = real
+        self.assertEqual(self.passes((75, {"a": "a: x"})), ["needs attention"])
+
+    def test_requests(self):
+        with mock.patch.object(alerts, "_call") as call:
+            alerts.send("notify.phone", "t", "m")
+            alerts.send("", "t", "m")
+            call.return_value = [{"domain": "notify", "services": {"phone": {}}}]
+            self.assertEqual(alerts.check("phone"), "notify.phone")
+            with self.assertRaises(ValueError):
+                alerts.check("notify.typo")
+        self.assertEqual([c.args[0] for c in call.call_args_list[:2]], ["/notify/phone", "/persistent_notification/create"])
 
 
 class DetectTests(unittest.TestCase):

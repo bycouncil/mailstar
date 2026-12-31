@@ -77,6 +77,11 @@ before 0.3.0 kept them in a `rules.md` file, which is no longer read.
 Home Assistant keeps the app's settings, passwords included, and puts them in
 its backups, so encrypt those.
 
+If an account or the AI has been failing for an hour, the app sends a
+notification, and another when it works again. Put your phone's notify action
+in **Send alerts to**, or leave it empty to see alerts inside Home Assistant.
+Turn on **Watchdog** on the app's **Info** tab to restart it after a crash.
+
 ## Finding the IMAP server
 
 If you leave the server empty, mailstar looks up the domain of the address

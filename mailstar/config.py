@@ -90,6 +90,7 @@ class Config:
     skip_seen: bool = False
     dry_run: bool = False
     rules_text: str | None = None
+    alert_action: str | None = None
 
     def rules(self) -> str:
         if self.rules_text is not None:
@@ -154,6 +155,7 @@ def load_options(path: str | os.PathLike) -> Config:
         acct.secret = password
     cfg.rules_file = None
     cfg.rules_text = _rules_from_options(options)
+    cfg.alert_action = options.get("alert_action")
     return cfg
 
 
