@@ -1,6 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
-<defs><mask id="cut"><rect width="256" height="256" fill="#fff"/><polygon points="200.0,31.0 212.9,60.2 244.7,63.5 220.9,84.8 227.6,116.0 200.0,100.0 172.4,116.0 179.1,84.8 155.3,63.5 187.1,60.2" fill="#000" stroke="#000" stroke-width="28" stroke-linejoin="round"/></mask></defs>
-<g mask="url(#cut)"><rect x="16" y="66" width="208" height="150" rx="24" fill="#3B82F6"/>
-<path d="M40 98 L108 154 Q120 163 132 154 L200 98" fill="none" stroke="#fff" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/></g>
-<polygon points="200.0,31.0 212.9,60.2 244.7,63.5 220.9,84.8 227.6,116.0 200.0,100.0 172.4,116.0 179.1,84.8 155.3,63.5 187.1,60.2" fill="#FBBF24" stroke="#FBBF24" stroke-width="10" stroke-linejoin="round"/>
+<rect x="16" y="44" width="224" height="168" rx="24" fill="#fff" stroke="#000" stroke-width="14"/>
+<path d="M22 52 L82 99 M234 52 L174 99" fill="none" stroke="#000" stroke-width="14" stroke-linecap="round"/>
+<polygon points="128.0,94.0 139.5,122.2 169.8,124.4 146.5,144.0 153.9,173.6 128.0,157.5 102.1,173.6 109.5,144.0 86.2,124.4 116.5,122.2" fill="#000" stroke="#000" stroke-width="8" stroke-linejoin="round"/>
 </svg>
